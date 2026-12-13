@@ -234,6 +234,21 @@ class ConversionPreset:
                 tuple(t for t in self.targets if t not in supported))
 
 
+COMPRESS_MP4_PRESET_NAME = "Compress MP4 (lossy, CRF 28)"
+
+
+def compress_mp4_preset() -> ConversionPreset:
+    """Return the built-in preset with fresh conversion settings."""
+    return ConversionPreset((".mp4",), ConversionSettings(
+        use_custom_quality=True,
+        video_crf=28,
+        video_preset="medium",
+        audio_bitrate_kbps=128,
+        video_codec="h264",
+        encoder_pref="auto",
+    ))
+
+
 class PresetStore:
     """Small versioned JSON value in existing QSettings; legacy keys untouched."""
     MAX_COUNT = 32
@@ -285,6 +300,8 @@ class PresetStore:
 
     def save(self, name: str, targets: tuple[str, ...], quality: ConversionSettings):
         name = _preset_name(name)
+        if name == COMPRESS_MP4_PRESET_NAME:
+            raise ValueError("This name is reserved for a built-in preset")
         normalized = self._targets(targets)
         if not normalized or tuple(dict.fromkeys(targets)) != normalized:
             raise ValueError("Choose supported output formats for the preset")

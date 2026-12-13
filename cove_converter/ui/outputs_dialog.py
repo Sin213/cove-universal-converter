@@ -4,7 +4,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout, QLabel, QLineEdit, QMessageBox, QPushButton, QVBoxLayout,
 )
 
-from cove_converter.settings import PresetStore
+from cove_converter.settings import COMPRESS_MP4_PRESET_NAME, PresetStore, compress_mp4_preset
 
 
 class OutputsDialog(QDialog):
@@ -30,16 +30,28 @@ class OutputsDialog(QDialog):
             layout.addWidget(QLabel("These files share no output format. Apply a compatible preset below."))
         self.apply_all = QCheckBox("Apply to all compatible queued files")
         layout.addWidget(self.apply_all)
-        layout.addWidget(QLabel("Presets include formats and current quality settings."))
+        layout.addWidget(QLabel("Presets include formats and quality settings."))
         self.names = QComboBox()
         layout.addWidget(self.names)
+        self.preset_disclosure = QLabel(
+            "Re-encodes video as H.264 with AAC audio at 128 kbps. Software encoding uses CRF 28. "
+            "A detected GPU encoder uses its equivalent quality target. Results and file sizes "
+            "can differ by encoder. "
+            "Lossy compression reduces quality. Savings vary by file, and already-compressed "
+            "files may shrink little. The original stays unchanged. A new file is written "
+            "beside it by default."
+        )
+        self.preset_disclosure.setWordWrap(True)
+        self.preset_disclosure.setToolTip(self.preset_disclosure.text())
+        layout.addWidget(self.preset_disclosure)
         actions = QHBoxLayout()
         apply_preset = QPushButton("Apply preset")
         apply_preset.clicked.connect(self._apply_preset)
-        delete = QPushButton("Delete preset")
-        delete.clicked.connect(self._delete)
+        self.delete_preset = QPushButton("Delete preset")
+        self.delete_preset.clicked.connect(self._delete)
+        self.names.currentIndexChanged.connect(self._preset_changed)
         actions.addWidget(apply_preset)
-        actions.addWidget(delete)
+        actions.addWidget(self.delete_preset)
         layout.addLayout(actions)
         save_row = QHBoxLayout()
         self.name = QLineEdit()
@@ -69,7 +81,22 @@ class OutputsDialog(QDialog):
     def _reload(self):
         self.presets = self.store.load()
         self.names.clear()
-        self.names.addItems(self.presets)
+        self.names.addItem(COMPRESS_MP4_PRESET_NAME)
+        for name in self.presets:
+            label = name
+            if name == COMPRESS_MP4_PRESET_NAME:
+                saved_label = f"{name} (saved)"
+                label = saved_label
+                suffix = 2
+                while label in self.presets:
+                    label = f"{saved_label} [{suffix}]"
+                    suffix += 1
+            self.names.addItem(label, name)
+
+    def _preset_changed(self, index):
+        self.delete_preset.setEnabled(index > 0)
+        self.preset_disclosure.setVisible(index == 0)
+        self.names.setToolTip(self.preset_disclosure.text() if index == 0 else "")
 
     def _save(self):
         try:
@@ -80,13 +107,19 @@ class OutputsDialog(QDialog):
         self._reload()
 
     def _delete(self):
+        name = self.names.currentData()
+        if name is None:
+            return
         try:
-            self.store.delete(self.names.currentText())
+            self.store.delete(name)
         except ValueError as exc:
             QMessageBox.warning(self, "Cannot delete preset", str(exc))
         self._reload()
 
     def _apply_preset(self):
-        self.preset = self.presets.get(self.names.currentText())
+        if self.names.currentIndex() == 0:
+            self.preset = compress_mp4_preset()
+        else:
+            self.preset = self.presets.get(self.names.currentData())
         if self.preset is not None:
             self.accept()

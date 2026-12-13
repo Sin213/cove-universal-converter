@@ -29,6 +29,7 @@ cd cove-universal-converter
   Unsupported preset targets and busy files are skipped and reported in the
   summary/log; no substitute format is chosen. Files without a compatible
   preset target retain their previous selection.
+- **Compress MP4 (lossy, CRF 28)** is built into **Outputs / Presets** and reduces quality. File size savings vary.
 - **Clear results.** Targets run sequentially for each file under the existing
   batch concurrency limit. Successful outputs remain available when another
   target fails or the remainder is cancelled. Rows and batch summaries show

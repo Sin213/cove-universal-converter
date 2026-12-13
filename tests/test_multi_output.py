@@ -116,6 +116,68 @@ def test_preset_skips_reported_targets_and_keeps_unrelated_row(window, tmp_path)
     assert "skipped" in window.status_msg.text().lower()
 
 
+@pytest.mark.parametrize("custom_av1", [False, True], ids=["default", "custom-av1"])
+def test_compress_mp4_applies_job_quality_without_changing_global_settings(
+    window, tmp_path, monkeypatch, custom_av1,
+):
+    from PySide6.QtCore import QSettings
+    from PySide6.QtWidgets import QPushButton
+    from cove_converter import settings
+    from cove_converter.engines import ffmpeg, hwaccel
+    from cove_converter.ui.outputs_dialog import OutputsDialog
+
+    qs = QSettings(str(tmp_path / "settings.ini"), QSettings.Format.IniFormat)
+    monkeypatch.setattr(settings, "QSettings", lambda *args: qs)
+    expected_global = settings.ConversionSettings()
+    if custom_av1:
+        expected_global = settings.ConversionSettings(
+            use_custom_quality=True, video_codec="av1", video_crf=18, audio_bitrate_kbps=256,
+        )
+        expected_global.save()
+    global_settings = window._settings = settings.load_settings()
+    stored_quality = {key: qs.value(key) for key in qs.allKeys()}
+
+    source = tmp_path / "source.mp4"
+    source.touch()
+    document = tmp_path / "source.txt"
+    document.write_text("hello")
+    window._add_files([source, document])
+    video, unsupported = window._rows
+    window._set_row_targets(video, (".mkv",))
+    old_target = unsupported.target_ext
+
+    def apply_first_preset(dialog):
+        button = next(b for b in dialog.findChildren(QPushButton) if b.text() == "Apply preset")
+        button.click()
+        return dialog.result()
+
+    monkeypatch.setattr(OutputsDialog, "exec", apply_first_preset)
+    window._show_outputs_dialog()
+    assert video.selected_targets == (".mp4",)
+    assert video.preset_settings == settings.compress_mp4_preset().settings
+    assert unsupported.target_ext == old_target
+    assert unsupported.preset_settings is None
+    assert "1 unsupported targets skipped" in window.status_msg.text()
+    assert window._settings is global_settings
+    assert window._settings == expected_global
+    assert {key: qs.value(key) for key in qs.allKeys()} == stored_quality
+
+    monkeypatch.setattr(window, "_pump_queue", lambda: None)
+    window._convert_one(video)
+    job = video.job
+    assert job.output_path.parent == source.parent
+    assert job.output_path != source
+    assert job.settings == video.preset_settings
+
+    monkeypatch.setattr(hwaccel, "nvenc_available", lambda codec: False)
+    monkeypatch.setattr(hwaccel, "amf_available", lambda codec: False)
+    monkeypatch.setattr(ffmpeg, "resolve", lambda name: "ffmpeg")
+    cmd = ffmpeg.FFmpegWorker(job.input_path, job.output_path, job.settings)._build_cmd()
+    for flag, value in {"-c:v": "libx264", "-crf": "28", "-preset": "medium",
+                        "-c:a": "aac", "-b:a": "128k"}.items():
+        assert cmd[cmd.index(flag) + 1] == value
+
+
 def test_cancel_does_not_start_later_targets(window, tmp_path, monkeypatch):
     from cove_converter.engines.pillow import PillowWorker
     original = PillowWorker._convert

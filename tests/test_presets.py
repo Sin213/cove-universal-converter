@@ -33,6 +33,35 @@ def test_preset_save_restart_apply_delete_and_old_quality(store):
     assert not PresetStore().load()
 
 
+def test_compress_mp4_preset_settings(store):
+    assert settings.COMPRESS_MP4_PRESET_NAME == "Compress MP4 (lossy, CRF 28)"
+    assert settings.compress_mp4_preset() == settings.ConversionPreset(
+        (".mp4",),
+        settings.ConversionSettings(
+            use_custom_quality=True,
+            video_crf=28,
+            video_preset="medium",
+            audio_bitrate_kbps=128,
+            video_codec="h264",
+            encoder_pref="auto",
+        ),
+    )
+    assert not store().contains("presets/data")
+
+
+def test_reserved_preset_name_leaves_saved_presets_unchanged(store):
+    presets = settings.PresetStore()
+    quality = settings.ConversionSettings(video_crf=21)
+    presets.save("My video", (".mkv",), quality)
+    saved_data = store().value("presets/data")
+
+    with pytest.raises(ValueError, match="reserved"):
+        presets.save(" Compress  MP4 (lossy, CRF 28)\n", (".mp4",), quality)
+
+    assert store().value("presets/data") == saved_data
+    assert presets.load() == {"My video": settings.ConversionPreset((".mkv",), quality)}
+
+
 @pytest.mark.parametrize("raw", ["broken", "[]", '{"version":99}', '{"version":1,"presets":[null,{}, {"name": [], "targets": []}]}'])
 def test_corrupt_presets_safe(store, raw):
     store().setValue("presets/data", raw)
