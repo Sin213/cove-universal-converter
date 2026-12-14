@@ -59,6 +59,10 @@ class ReleaseVersionTests(unittest.TestCase):
             cove_converter.__version__,
         )
 
+    def test_release_notes_exist_for_runtime_version(self) -> None:
+        notes = ROOT / ".github" / f"RELEASE_NOTES_v{cove_converter.__version__}.md"
+        self.assertTrue(notes.is_file(), f"Missing release notes at {notes.relative_to(ROOT)}")
+
     def test_tag_must_match_requested_version(self) -> None:
         self.assertEqual(validate_release("2.4.0", tag="v2.4.0"), "2.4.0")
         with self.assertRaisesRegex(ValueError, "does not match tag"):

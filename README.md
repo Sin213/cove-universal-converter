@@ -16,6 +16,22 @@ cd cove-universal-converter
 
 ---
 
+## v3.1.0 - MP4 compression preset
+
+- Choose **Compress MP4 (lossy, CRF 28)** in **Outputs / Presets** and click
+  **Apply preset** to queue MP4 output for idle rows whose source format supports
+  it and mark them **Pending**. Then click **Batch Convert All** to write the
+  compressed MP4. The preset encodes video as H.264 when the source has a video
+  stream and audio as AAC with a 128 kbps target when audio is present. For video
+  encoding, `encoder_pref="auto"` selects a working NVIDIA NVENC encoder first,
+  then AMD AMF, then CPU (`libx264`). CPU encoding uses CRF 28 and the `medium`
+  preset. NVENC uses preset `p5` with CQ 28, and AMF uses `balanced` quality with
+  quantizers set to 28. The encode is lossy and can reduce quality. Savings vary
+  by file and encoder, and already-compressed files may stay the same size or grow.
+  The preset produces MP4 only and offers no target-size mode or archive,
+  image, or PDF compression.
+- The bottom action-row buttons stay readable at compact window sizes.
+
 ## v3.0.0 - Better batch conversion
 
 - **Several outputs from one file.** Use the **+** beside a file's format
@@ -29,7 +45,6 @@ cd cove-universal-converter
   Unsupported preset targets and busy files are skipped and reported in the
   summary/log; no substitute format is chosen. Files without a compatible
   preset target retain their previous selection.
-- **Compress MP4 (lossy, CRF 28)** is built into **Outputs / Presets** and reduces quality. File size savings vary.
 - **Clear results.** Targets run sequentially for each file under the existing
   batch concurrency limit. Successful outputs remain available when another
   target fails or the remainder is cancelled. Rows and batch summaries show
@@ -347,11 +362,11 @@ After an intentional dependency update, regenerate the runtime export with
 ```bash
 bash scripts/build-release.sh
 # Output in release/:
-#   Cove-Universal-Converter-3.0.0-x86_64.AppImage
-#   cove-universal-converter_3.0.0_amd64.deb
+#   Cove-Universal-Converter-3.1.0-x86_64.AppImage
+#   cove-universal-converter_3.1.0_amd64.deb
 ```
 
-Override the version with `VERSION=3.0.0 bash scripts/build-release.sh`. The
+Override the version with `VERSION=3.1.0 bash scripts/build-release.sh`. The
 build rejects unsafe versions and tag mismatches, then runs real packaged
 conversions before writing checksums.
 
@@ -361,10 +376,10 @@ Requires [Inno Setup 6](https://jrsoftware.org/isdl.php) to be installed
 (bundled on GitHub Actions' `windows-latest`).
 
 ```powershell
-.\build.ps1 -Version 3.0.0
+.\build.ps1 -Version 3.1.0
 # Output in release\:
-#   cove-universal-converter-3.0.0-Setup.exe
-#   cove-universal-converter-3.0.0-Portable.exe
+#   cove-universal-converter-3.1.0-Setup.exe
+#   cove-universal-converter-3.1.0-Portable.exe
 ```
 
 ---
