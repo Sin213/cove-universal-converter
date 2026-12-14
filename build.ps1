@@ -6,8 +6,8 @@
 .DESCRIPTION
     Runs locally on Windows (PowerShell 5.1+ or PowerShell 7) and inside the
     GitHub Actions windows-latest runner. Creates a private venv, installs
-    build deps, generates the .ico from the PNG, downloads the gyan.dev ffmpeg
-    release-essentials build and a pandoc Windows release, then runs
+    build deps, generates the .ico from the PNG, downloads the GyanD/codexffmpeg
+    essentials build and a pandoc Windows release, then runs
     PyInstaller twice:
       * --onedir  for the Inno Setup installer (Setup.exe)
       * --onefile for the standalone Portable.exe
@@ -51,10 +51,10 @@ $ReleaseDir  = "release"
 # The rolling release-essentials URL is mutable - whatever it serves at
 # build time would get bundled unverified.
 # MAINTAINER NOTE: to bump ffmpeg, pick a version from
-# https://www.gyan.dev/ffmpeg/builds/packages/ and take the hash from the
-# published <file>.sha256 sidecar; for pandoc, sha256sum the release zip.
+# https://github.com/GyanD/codexffmpeg/releases and take the hash from sha256sum
+# of the asset or its published checksum; for pandoc, sha256sum the release zip.
 $FfmpegVer    = "8.1.2"
-$FfmpegUrl    = "https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-$FfmpegVer-essentials_build.zip"
+$FfmpegUrl    = "https://github.com/GyanD/codexffmpeg/releases/download/$FfmpegVer/ffmpeg-$FfmpegVer-essentials_build.zip"
 $FfmpegSha256 = "db580001caa24ac104c8cb856cd113a87b0a443f7bdf47d8c12b1d740584a2ec"
 $PandocVer    = "3.1.13"
 $PandocUrl    = "https://github.com/jgm/pandoc/releases/download/$PandocVer/pandoc-$PandocVer-windows-x86_64.zip"
@@ -106,7 +106,7 @@ Image.open('cove_icon.png').save(
 "@
 
 # --- 3. Download ffmpeg ------------------------------------------------------
-Step "[3/8] Downloading ffmpeg (gyan.dev release-essentials)"
+Step "[3/8] Downloading ffmpeg (GyanD/codexffmpeg essentials)"
 $ffTmp = Join-Path ([IO.Path]::GetTempPath()) ("ffmpeg-" + [Guid]::NewGuid())
 New-Item -ItemType Directory -Path $ffTmp | Out-Null
 $ffZip = Join-Path $ffTmp "ffmpeg.zip"
