@@ -509,6 +509,11 @@ QPushButton#btnPrimary {{
 QPushButton#btnPrimary:hover {{ background: {BTN_PRIM_HOVER}; }}
 QPushButton#btnPrimary:disabled {{ background: {SURFACE_3}; color: {TEXT_FAINT}; }}
 
+QPushButton#btnGhost[actionRow="true"], QPushButton#btnPrimary[actionRow="true"] {{
+    padding-left: 4px;
+    padding-right: 4px;
+}}
+
 QToolButton#iconBtn {{
     color: {TEXT_DIM};
     background: {SURFACE};

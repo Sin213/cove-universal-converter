@@ -975,13 +975,12 @@ class MainWindow(QMainWindow):
 
     def _build_action_row(self) -> QHBoxLayout:
         row = QHBoxLayout()
-        row.setSpacing(8)
+        row.setSpacing(4)
 
         self.gear_btn = QToolButton()
         self.gear_btn.setObjectName("iconBtn")
         self._set_btn_icon(self.gear_btn, _SVG_GEAR, 28, "text_dim")
         self.gear_btn.setIconSize(QSize(14, 14))
-        self.gear_btn.setFixedSize(34, 34)
         self.gear_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.gear_btn.setToolTip("Quality settings")
         self.gear_btn.clicked.connect(self._show_quality_dialog)
@@ -989,9 +988,9 @@ class MainWindow(QMainWindow):
 
         self.status_msg = QLabel("")
         self.status_msg.setObjectName("statusMsg")
-        row.addWidget(self.status_msg)
-
-        row.addStretch(1)
+        # Give the controls their full widths before allocating the status text.
+        self.status_msg.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        row.addWidget(self.status_msg, stretch=1)
 
         # Revealed once a batch finishes with at least one successful output.
         self.open_file_btn = QPushButton(" Open file")
@@ -1036,12 +1035,6 @@ class MainWindow(QMainWindow):
         # the dropdown menu only ever lists the actual format choices (no
         # redundant "Apply format to all…" entry).
         self.batch_format_combo.setPlaceholderText("Apply format to all")
-        # Width sized to the placeholder text so it never truncates to
-        # "Apply format to al"; clamp via font metrics so it stays correct
-        # under different fonts / DPI scaling.
-        _fm = self.batch_format_combo.fontMetrics()
-        _placeholder_w = _fm.horizontalAdvance("Apply format to all")
-        self.batch_format_combo.setMinimumWidth(_placeholder_w + 48)
         # ``textActivated`` (vs. ``currentTextChanged``) fires on every user
         # selection — including reselecting the same value after a per-row
         # override — which is required by the "apply to all" workflow.
@@ -1058,7 +1051,16 @@ class MainWindow(QMainWindow):
         self.convert_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.convert_btn.clicked.connect(self._convert_all)
         row.addWidget(self.convert_btn)
+        for button in (
+            self.open_file_btn, self.show_folder_btn, self.clear_failed_btn,
+            self.clear_btn, self.convert_btn,
+        ):
+            button.setProperty("actionRow", True)
         return row
+
+    def _set_status_message(self, text: str, *, tooltip: str = "") -> None:
+        self.status_msg.setText(text)
+        self.status_msg.setToolTip(tooltip)
 
     # =========================================================
     # Drag / drop / browse
@@ -1334,7 +1336,7 @@ class MainWindow(QMainWindow):
         self._batch_failed = 0
         self._batch_skipped = 0
         self._batch_total = 0
-        self.status_msg.setText("")
+        self._set_status_message("")
         self._batch_partial = self._batch_cancelled = 0
         self.outputs_summary.setText("Use + to select several outputs per file")
         self.convert_btn.setEnabled(True)
@@ -1453,7 +1455,7 @@ class MainWindow(QMainWindow):
                 self._set_progress(index, 0)
                 applied += 1
         message = f"{label} applied to {applied} files; {skipped} unsupported targets skipped; {busy} busy files skipped"
-        self.status_msg.setText(message)
+        self._set_status_message(message)
         self._toast.show_message(message, "warn" if skipped or busy else "good")
 
     def _show_outputs_dialog(self, row=None) -> None:
@@ -1769,7 +1771,7 @@ class MainWindow(QMainWindow):
             resolved.append((row, out))
 
         if not eligible:
-            self.status_msg.setText("Nothing to convert.")
+            self._set_status_message("Nothing to convert.")
             self._toast.show_message("Nothing to convert")
             return
 
@@ -1803,7 +1805,7 @@ class MainWindow(QMainWindow):
                 self._set_status(self._rows.index(r), "Queued")
             except ValueError:
                 continue
-        self.status_msg.setText(f"Converting {self._batch_total}…")
+        self._set_status_message(f"Converting {self._batch_total}…")
         self._pump_queue()
 
     def _convert_one(self, row: FileRow) -> None:
@@ -1857,7 +1859,7 @@ class MainWindow(QMainWindow):
             self._batch_partial = self._batch_cancelled = 0
         self._batch_total += 1
         self._set_status(index, "Queued")
-        self.status_msg.setText("Converting…")
+        self._set_status_message("Converting…")
         self._pump_queue()
 
     def _ask_overwrite(self, conflicts: list[tuple[FileRow, Path]]) -> str:
@@ -2076,8 +2078,7 @@ class MainWindow(QMainWindow):
         else:
             msg = f"✓ All {total} conversions complete"
             self._toast.show_message(msg)
-        self.status_msg.setText(msg)
-        self.status_msg.setToolTip(msg)
+        self._set_status_message(msg, tooltip=msg)
         output_count = sum(len(r.completed_outputs) for r in self._rows
                            if r.status in ("Done", "Partial"))
         self.outputs_summary.setText(f"{msg} · {output_count} outputs available")
@@ -2087,7 +2088,7 @@ class MainWindow(QMainWindow):
             8000,
             self,
             lambda m=msg: (
-                self.status_msg.setText("")
+                self._set_status_message("")
                 if self.status_msg.text() == m else None
             ),
         )
